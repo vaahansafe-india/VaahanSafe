@@ -56,7 +56,15 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json(
       {
         success: true,
-        data: resolution,
+        data: {
+          ...resolution,
+          profile: resolution.profile && {
+            ...resolution.profile,
+            approvedEmergencyContacts: resolution.profile.approvedEmergencyContacts.map(
+              ({ phone: _phone, ...contact }) => contact,
+            ),
+          },
+        },
       },
       {
         status: 200,

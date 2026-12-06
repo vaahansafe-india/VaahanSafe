@@ -3,16 +3,17 @@ import { ContactAction } from "./ContactAction";
 import type { PublicEmergencyContact } from "@vaahansafe/qr-core";
 
 export interface SecondarySafetyContactProps {
-  contact: PublicEmergencyContact;
+  contact: Pick<
+    PublicEmergencyContact,
+    "name" | "relationship" | "allowMessage"
+  >;
   index: number;
-  publicId?: string;
   privateCall?: boolean;
 }
 
 export function SecondarySafetyContact({
   contact,
   index,
-  publicId,
   privateCall,
 }: SecondarySafetyContactProps) {
   return (
@@ -31,16 +32,10 @@ export function SecondarySafetyContact({
         </p>
       </div>
 
-      {privateCall ? (
-        <a href="#report-issue" className="text-sm font-semibold text-primary underline underline-offset-4">Send an alert</a>
-      ) : <ContactAction
-        phone={contact.phone}
-        isPrimary={false}
-        label="Call"
-        allowCall={contact.allowCall}
+      <ContactAction
+        privateCall={privateCall}
         allowMessage={contact.allowMessage}
-        publicId={publicId}
-      />}
+      />
     </div>
   );
 }

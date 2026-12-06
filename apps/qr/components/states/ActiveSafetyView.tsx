@@ -76,7 +76,6 @@ export function ActiveSafetyView({ resolution, maskedCallContacts = [] }: Active
           <div className="space-y-2.5">
             <PrimarySafetyContact
               contact={primaryContact}
-              publicId={publicId}
               privateCall={privateContactIds.has(primaryContact.id)}
             />
 
@@ -85,14 +84,13 @@ export function ActiveSafetyView({ resolution, maskedCallContacts = [] }: Active
                 key={contact.id || idx}
                 contact={contact}
                 index={idx}
-                publicId={publicId}
                 privateCall={privateContactIds.has(contact.id)}
               />
             ))}
           </div>
         ) : (
           <div className="p-4 rounded-xl border border-dashed border-border/80 text-center text-xs text-muted-foreground">
-            No emergency contact numbers have been configured by the owner.
+            Emergency contacts appear here when the vehicle owner enables them.
           </div>
         )}
       </div>
