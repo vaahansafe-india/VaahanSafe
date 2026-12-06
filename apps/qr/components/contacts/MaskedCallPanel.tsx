@@ -1,8 +1,8 @@
 "use client";
 
-import Script from "next/script";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { VaahanIcon } from "@vaahansafe/icons";
+import { getQrTurnstile } from "../../lib/turnstile-client";
 import {
   Dialog,
   DialogContent,
@@ -17,12 +17,6 @@ export type MaskedCallContact = {
   relationship: string;
 };
 
-type Turnstile = {
-  render: (element: HTMLElement, options: Record<string, unknown>) => string;
-  remove: (id: string) => void;
-  reset: (id: string) => void;
-};
-const turnstile = () => (window as { turnstile?: Turnstile }).turnstile;
 const safeError =
   "Private calling is temporarily unavailable. Your alert is already queued.";
 const uncertain =
@@ -49,7 +43,6 @@ export function MaskedCallPanel({
   const [mobile, setMobile] = useState("");
   const [code, setCode] = useState("");
   const [token, setToken] = useState("");
-  const [ready, setReady] = useState(false);
   const [challenge, setChallenge] = useState("");
   const [verificationChannel, setVerificationChannel] = useState<
     "WhatsApp" | "SMS"
@@ -62,27 +55,44 @@ export function MaskedCallPanel({
   const widget = useRef<string>(undefined);
 
   useEffect(() => {
-    if (!open || !ready || challenge || outcome || !container) return;
-    const api = turnstile();
-    if (!api) return;
-    const current = api.render(container, {
-      sitekey: siteKey,
-      action: "masked-call",
-      size: "flexible",
-      theme: "auto",
-      callback: (value: string) => setToken(value),
-      "expired-callback": () => setToken(""),
-      "error-callback": () => {
-        setToken("");
-        setError(safeError);
-      },
-    });
-    widget.current = current;
-    return () => {
-      api.remove(current);
-      widget.current = undefined;
-    };
-  }, [open, ready, siteKey, challenge, outcome, container]);
+    if (!open || challenge || outcome || !container) return;
+    // The accepted report already loaded Turnstile in this page. Render a new challenge for the call.
+    const api = getQrTurnstile();
+    if (!api) {
+      setError(
+        "The security check is unavailable. Please reopen this dialog and try again.",
+      );
+      return;
+    }
+    try {
+      const current = api.render(container, {
+        sitekey: siteKey,
+        action: "masked-call",
+        size: "flexible",
+        theme: "auto",
+        callback: (value: string) => {
+          setToken(value);
+          setError("");
+        },
+        "expired-callback": () => setToken(""),
+        "error-callback": () => {
+          setToken("");
+          setError(
+            "Complete the security check to send your verification code.",
+          );
+        },
+      });
+      widget.current = current;
+      return () => {
+        api.remove(current);
+        widget.current = undefined;
+      };
+    } catch {
+      setError(
+        "The security check could not start. Please reopen this dialog and try again.",
+      );
+    }
+  }, [open, siteKey, challenge, outcome, container]);
 
   useEffect(() => {
     if (!open || !challenge || outcome) return;
@@ -128,7 +138,7 @@ export function MaskedCallPanel({
     } finally {
       if (!challenge) {
         setToken("");
-        if (widget.current) turnstile()?.reset(widget.current);
+        if (widget.current) getQrTurnstile()?.reset(widget.current);
       }
       setCode("");
       setBusy(false);
@@ -270,14 +280,15 @@ export function MaskedCallPanel({
                       We’ll send a one-time code to verify this number. Edesy
                       uses it to ring you first.
                     </p>
-                    <Script
-                      id="qr-turnstile"
-                      src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-                      strategy="afterInteractive"
-                      onReady={() => setReady(true)}
-                      onError={() => setError(safeError)}
-                    />
                     <div ref={setContainer} />
+                    {!token && !error && (
+                      <p
+                        role="status"
+                        className="text-sm text-muted-foreground"
+                      >
+                        Complete the security check to send your code.
+                      </p>
+                    )}
                   </>
                 )}
                 {error && (

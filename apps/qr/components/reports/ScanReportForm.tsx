@@ -6,6 +6,7 @@ import type { SharedScanLocation, ScanReportReason } from "@vaahansafe/qr-core";
 import { VaahanIcon } from "@vaahansafe/icons";
 import { Checkbox } from "@vaahansafe/ui/components/checkbox";
 import { ReportSharingSummary } from "./ReportSharingSummary";
+import { getQrTurnstile } from "../../lib/turnstile-client";
 import { MaskedCallPanel, type MaskedCallContact } from "../contacts/MaskedCallPanel";
 import { useScanLocation } from "../location/ScanLocationGate";
 import {
@@ -20,13 +21,6 @@ import {
   RadioGroupItem,
 } from "@vaahansafe/ui/components/radio-group";
 
-type Turnstile = {
-  render: (element: HTMLElement, options: Record<string, unknown>) => string;
-  reset: (id: string) => void;
-  remove: (id: string) => void;
-};
-const getTurnstile = () =>
-  (window as unknown as { turnstile?: Turnstile }).turnstile;
 const reasons: { value: ScanReportReason; label: string; hint: string }[] = [
   {
     value: "PARKING",
@@ -134,7 +128,7 @@ export function ScanReportForm({
     widget = useRef<string | undefined>(undefined),
     requestId = useRef<string | undefined>(undefined);
   useEffect(() => {
-    const turnstile = getTurnstile();
+    const turnstile = getQrTurnstile();
     if (
       step !== 3 ||
       !scriptReady ||
@@ -393,7 +387,7 @@ export function ScanReportForm({
       setBusy(false);
       sending.current = false;
       setToken("");
-      if (widget.current) getTurnstile()?.reset(widget.current);
+      if (widget.current) getQrTurnstile()?.reset(widget.current);
     }
   }
   const locked =
@@ -913,7 +907,7 @@ export function ScanReportForm({
                               setToken("");
                               setSecurityError("");
                               if (widget.current)
-                                getTurnstile()?.reset(widget.current);
+                                getQrTurnstile()?.reset(widget.current);
                             }}
                             className="mt-1 min-h-11 font-semibold text-primary underline"
                           >
