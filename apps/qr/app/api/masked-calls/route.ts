@@ -23,8 +23,10 @@ const errors: Record<string, string> = {
   INVALID: "Check your mobile number and try again.",
   INVALID_CODE:
     "This code is incorrect, expired, or already used. Try again or request a new code.",
+  OTP_SEND_UNAVAILABLE:
+    "We couldn’t send your verification code. Your alert is already queued. Please try again in a minute.",
   LIMITED:
-    "The private call limit was reached. Wait a few minutes or send a WhatsApp alert.",
+    "Please wait a few minutes before requesting another verification code or call.",
   UNAVAILABLE:
     "Private calling is temporarily unavailable. You can still send a WhatsApp alert.",
   CALL_UNCONFIRMED:

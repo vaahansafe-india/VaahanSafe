@@ -87,6 +87,7 @@ export async function handleMaskedCall(
       kind:
         | "ACCEPTED"
         | "INVALID_CODE"
+        | "OTP_SEND_UNAVAILABLE"
         | "LIMITED"
         | "UNAVAILABLE"
         | "CALL_UNCONFIRMED";
@@ -125,7 +126,7 @@ export async function handleMaskedCall(
     });
     return sent
       ? { kind: "CODE_SENT", challenge, channel }
-      : { kind: "UNAVAILABLE" };
+      : { kind: "OTP_SEND_UNAVAILABLE" };
   }
 
   const claim = await store.claim(binding);
