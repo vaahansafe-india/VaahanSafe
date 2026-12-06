@@ -51,6 +51,9 @@ export function MaskedCallPanel({
   const [token, setToken] = useState("");
   const [ready, setReady] = useState(false);
   const [challenge, setChallenge] = useState("");
+  const [verificationChannel, setVerificationChannel] = useState<
+    "WhatsApp" | "SMS"
+  >("SMS");
   const [outcome, setOutcome] = useState<"accepted" | "unknown" | "">("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -108,9 +111,12 @@ export function MaskedCallPanel({
         signal: AbortSignal.timeout(43_000),
       });
       const result = await response.json();
-      if (response.ok && typeof result.challenge === "string")
+      if (response.ok && typeof result.challenge === "string") {
+        setVerificationChannel(
+          result.channel === "WHATSAPP" ? "WhatsApp" : "SMS",
+        );
         setChallenge(result.challenge);
-      else if (response.status === 202 && result.accepted === true)
+      } else if (response.status === 202 && result.accepted === true)
         setOutcome("accepted");
       else if (result.code === "CALL_UNCONFIRMED") {
         setOutcome("unknown");
@@ -240,7 +246,7 @@ export function MaskedCallPanel({
                 </label>
                 {challenge ? (
                   <label className="grid max-w-72 gap-1.5 text-sm font-semibold">
-                    SMS verification code
+                    {verificationChannel} verification code
                     <input
                       id={`${id}-code`}
                       className="qr-private-call-field font-normal"
@@ -261,7 +267,7 @@ export function MaskedCallPanel({
                 ) : (
                   <>
                     <p className="text-sm leading-relaxed text-muted-foreground">
-                      We’ll text a one-time code to verify this number. Edesy
+                      We’ll send a one-time code to verify this number. Edesy
                       uses it to ring you first.
                     </p>
                     <Script

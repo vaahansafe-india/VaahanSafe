@@ -3,6 +3,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import {
   getOtpDeliveryAvailability,
   Msg91OtpAdapter,
+  type OtpDeliveryChannel,
 } from "@vaahansafe/notifications";
 import type { PublicQrResolution } from "@vaahansafe/qr-core";
 import type { createSupabaseQrRepository } from "./supabase-resolver";
@@ -28,8 +29,14 @@ export function isMaskedCallingAvailable() {
     process.env.EDESY_MASKING_ENABLED?.trim() === "true" &&
     /^vp_[a-zA-Z0-9_-]+$/.test(process.env.EDESY_MASKING_API_KEY || "") &&
     Boolean(protectionKey() && process.env.TURNSTILE_SECRET_KEY) &&
-    getOtpDeliveryAvailability().SMS
+    Boolean(otpChannel())
   );
+}
+
+function otpChannel(): OtpDeliveryChannel | null {
+  const available = getOtpDeliveryAvailability();
+  if (available.SMS) return "SMS";
+  return available.WHATSAPP ? "WHATSAPP" : null;
 }
 
 export function getMaskedCallContacts(
@@ -75,7 +82,7 @@ export async function handleMaskedCall(
     reportRef: string;
   } & MaskedCallAction,
 ): Promise<
-  | { kind: "CODE_SENT"; challenge: string }
+  | { kind: "CODE_SENT"; challenge: string; channel: OtpDeliveryChannel }
   | {
       kind:
         | "ACCEPTED"
@@ -103,37 +110,51 @@ export async function handleMaskedCall(
     p_target: target,
   };
   if (input.action === "send") {
+    const channel = otpChannel();
+    if (!channel) return { kind: "UNAVAILABLE" };
     if (!(await store.reserve(binding, hash(key, "ip", input.ip))))
       return { kind: "LIMITED" };
     const result = await otp
-      .send({ phone, channel: "SMS", otpLength: 6 })
+      .send({ phone, channel, otpLength: 6 })
       .catch(() => null);
-    await store.update(
-      challenge,
-      "RESERVED",
-      result?.success ? "CODE_SENT" : "FAILED",
-    );
-    return result?.success
-      ? { kind: "CODE_SENT", challenge }
+    const otpRequestId = channel === "WHATSAPP" ? result?.requestId : undefined;
+    const sent =
+      result?.success && (channel === "SMS" || Boolean(otpRequestId));
+    await store.update(challenge, "RESERVED", sent ? "CODE_SENT" : "FAILED", {
+      otpRequestId,
+    });
+    return sent
+      ? { kind: "CODE_SENT", challenge, channel }
       : { kind: "UNAVAILABLE" };
   }
 
-  const attempt = await store.claim(binding);
-  if (!attempt) return { kind: "INVALID_CODE" };
-  const verified = await otp.verify(phone, input.code).catch(() => null);
+  const claim = await store.claim(binding);
+  if (!claim) return { kind: "INVALID_CODE" };
+  const { attempts: attempt, provider_otp_request_id: otpRequestId } = claim;
+  const verified = await otp
+    .verify(
+      phone,
+      input.code,
+      otpRequestId ?? undefined,
+      otpRequestId ? "WHATSAPP" : "SMS",
+    )
+    .catch(() => null);
   if (!verified?.success) {
     await store.update(
       challenge,
       "VERIFYING",
       attempt === 3 ? "FAILED" : "CODE_SENT",
-      { attempt },
+      { attempt, otpRequestId: attempt === 3 ? null : undefined },
     );
     return { kind: verified ? "INVALID_CODE" : "UNAVAILABLE" };
   }
 
   const distinct = input.caller !== input.recipient;
   if (!distinct || !(await store.start(challenge, attempt, target))) {
-    await store.update(challenge, "VERIFYING", "FAILED", { attempt });
+    await store.update(challenge, "VERIFYING", "FAILED", {
+      attempt,
+      otpRequestId: null,
+    });
     return { kind: distinct ? "LIMITED" : "UNAVAILABLE" };
   }
 
@@ -146,6 +167,7 @@ export async function handleMaskedCall(
   await store
     .update(challenge, "STARTING", result.status, {
       providerId: result.status === "ACCEPTED" ? result.providerId : undefined,
+      otpRequestId: null,
     })
     .catch(() =>
       console.warn("[QR masked call] Final audit update unavailable"),

@@ -14,6 +14,7 @@ type StatusUpdate = {
   status: RequestStatus;
   updated_at: string;
   provider_call_id?: string;
+  provider_otp_request_id?: string | null;
 };
 type CallerBinding = {
   p_id: string;
@@ -38,7 +39,10 @@ type CallDatabase = {
         Args: CallerBinding & { p_ip: string };
         Returns: boolean;
       };
-      qr_masked_call_claim: { Args: CallerBinding; Returns: number | null };
+      qr_masked_call_claim_otp: {
+        Args: CallerBinding;
+        Returns: { attempts: number; provider_otp_request_id: string | null }[];
+      };
       qr_masked_call_start: {
         Args: { p_id: string; p_attempt: number; p_target: string };
         Returns: boolean;
@@ -69,10 +73,10 @@ export function createMaskedCallStore() {
     },
     async claim(binding: CallerBinding) {
       const { data, error } = await db
-        .rpc("qr_masked_call_claim", binding)
+        .rpc("qr_masked_call_claim_otp", binding)
         .abortSignal(AbortSignal.timeout(4000));
       if (error) throw new Error("Masked call verification unavailable");
-      return data;
+      return data?.[0];
     },
     async start(id: string, attempt: number, targetHash: string) {
       const { data, error } = await db
@@ -89,7 +93,11 @@ export function createMaskedCallStore() {
       id: string,
       previous: RequestStatus,
       next: RequestStatus,
-      options?: { attempt?: number; providerId?: string },
+      options?: {
+        attempt?: number;
+        providerId?: string;
+        otpRequestId?: string | null;
+      },
     ) {
       let query = db
         .from("qr_masked_call_requests")
@@ -97,6 +105,7 @@ export function createMaskedCallStore() {
           status: next,
           updated_at: new Date().toISOString(),
           provider_call_id: options?.providerId,
+          provider_otp_request_id: options?.otpRequestId,
         })
         .eq("id", id)
         .eq("status", previous);

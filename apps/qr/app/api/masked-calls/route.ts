@@ -168,7 +168,10 @@ export async function POST(request: Request) {
       reportRef,
     });
     if (result.kind === "CODE_SENT")
-      return reply(200, { challenge: result.challenge });
+      return reply(200, {
+        challenge: result.challenge,
+        channel: result.channel,
+      });
     if (result.kind === "ACCEPTED") return reply(202, { accepted: true });
     if (result.kind === "LIMITED") return fail(429, result.kind);
     if (result.kind === "INVALID_CODE") return fail(400, result.kind);
