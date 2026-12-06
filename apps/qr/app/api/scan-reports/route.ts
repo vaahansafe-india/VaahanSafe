@@ -1,6 +1,8 @@
 import { after, NextResponse } from "next/server";
 import { createHmac } from "node:crypto";
 import { verifyScanReportTurnstile } from "../../../lib/verify-scan-report-turnstile";
+import { issueMaskedCallReportTicket } from "../../../lib/masked-call-report-ticket";
+import { isMaskedCallingAvailable } from "../../../lib/masked-call-service";
 import { getAuthoritativeDatabaseClient } from "@vaahansafe/database";
 import { getScanReportObjectStore } from "@vaahansafe/storage";
 import {
@@ -131,6 +133,9 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ...result,
+        maskedCallTicket: result.notificationQueued && isMaskedCallingAvailable()
+          ? issueMaskedCallReportTicket(result.id, input.publicId, input.vehicleChoice, hashKey)
+          : undefined,
         message: result.emergencyContactsQueued
           ? "Your report is saved. Alerts for the owner and eligible emergency contacts are queued."
           : "Your report is saved. The owner notification is queued.",

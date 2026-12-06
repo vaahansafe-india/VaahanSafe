@@ -35,11 +35,11 @@ This change configures local files; it does not deploy a Worker or change remote
 
 ## Private calling
 
-An active QR with an enabled `EMERGENCY_ROUTING` entitlement can offer a callback to an enabled emergency contact who has opted in to calls. The QR server reads these settings from the existing Supabase resolver on both SMS request and call submission. Cloudflare Turnstile protects code requests, MSG91 verifies the scanner’s Indian mobile number, and Edesy hangs up the bridge after 180 connected seconds. Contact numbers stay on the server for masked calls.
+After accepting a WhatsApp alert, the QR server issues a 15-minute callback ticket bound to that report and vehicle. The confirmation shows an option to choose an opted-in emergency contact when the QR has an enabled `EMERGENCY_ROUTING` entitlement. The QR server verifies the ticket and checks eligibility again on SMS request and call submission. Cloudflare Turnstile protects code requests, MSG91 verifies the scanner’s Indian mobile number, and Edesy ends the bridge after 180 connected seconds. Contact numbers stay on the server for masked calls.
 
 Apply the [Supabase masked-call migration](../../supabase/migrations/20261206140247_qr_masked_calls.sql) before enabling calls. In the Vercel QR project’s Production environment, set the server-only `EDESY_MASKING_API_KEY`, `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`. The QR server uses its existing Supabase service role, `SESSION_SECRET`, and Turnstile settings.
 
-The Edesy workspace needs an assigned masking number and sufficient wallet balance. Set `EDESY_MASKING_ENABLED=true` after provisioning the number and restart the QR deployment. Supabase stores a seven-day audit with keyed identifiers in place of phone numbers and IP addresses. The database admits each call once, so an uncertain provider response cannot replay it.
+The integration uses Edesy’s outbound click-to-call endpoint with a valid key and funded wallet. Set `EDESY_MASKING_ENABLED=true` in the Vercel Production environment before deploying. Supabase stores a seven-day audit with keyed identifiers in place of phone numbers and IP addresses. The database admits each call once, so an uncertain provider response cannot replay it.
 
 ## Paper interface and performance
 

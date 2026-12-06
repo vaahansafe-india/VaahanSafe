@@ -7,7 +7,7 @@ import { PrimarySafetyContact } from "../contacts/PrimarySafetyContact";
 import { SecondarySafetyContact } from "../contacts/SecondarySafetyContact";
 import type { PublicQrResolution } from "@vaahansafe/qr-core";
 import { ReportEntry } from "../reports/ReportEntry";
-import { MaskedCallPanel, type MaskedCallContact } from "../contacts/MaskedCallPanel";
+import type { MaskedCallContact } from "../contacts/MaskedCallPanel";
 
 export interface ActiveSafetyViewProps {
   resolution: PublicQrResolution;
@@ -34,20 +34,12 @@ export function ActiveSafetyView({ resolution, maskedCallContacts = [] }: Active
         visibleCode={visibleCode}
       />
 
-      {maskedCallContacts.length > 0 && (
-        <MaskedCallPanel
-          contacts={maskedCallContacts.map(({ reference, name, relationship }) => ({ reference, name, relationship }))}
-          publicId={publicId}
-          vehicleChoice={resolution.vehicleChoice}
-          siteKey={siteKey}
-        />
-      )}
-
       <ReportEntry
         publicId={publicId}
         vehicleChoice={resolution.vehicleChoice}
         vehicleDisplay={profile.vehicleDisplay}
         siteKey={siteKey}
+        maskedCallContacts={maskedCallContacts.map(({ reference, name, relationship }) => ({ reference, name, relationship }))}
       />
 
       {/* 4. Controlled Public Safety Projection (Rule 10, 11, 37) */}

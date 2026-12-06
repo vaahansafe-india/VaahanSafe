@@ -6,6 +6,7 @@ import type { SharedScanLocation, ScanReportReason } from "@vaahansafe/qr-core";
 import { VaahanIcon } from "@vaahansafe/icons";
 import { Checkbox } from "@vaahansafe/ui/components/checkbox";
 import { ReportSharingSummary } from "./ReportSharingSummary";
+import { MaskedCallPanel, type MaskedCallContact } from "../contacts/MaskedCallPanel";
 import { useScanLocation } from "../location/ScanLocationGate";
 import {
   Dialog,
@@ -90,6 +91,7 @@ export function ScanReportForm({
   vehicleChoice,
   siteKey,
   vehicleDisplay,
+  maskedCallContacts = [],
   initialStep = 0,
   initialReason = "PARKING",
 }: {
@@ -97,6 +99,7 @@ export function ScanReportForm({
   vehicleChoice?: string;
   siteKey: string;
   vehicleDisplay: string;
+  maskedCallContacts?: MaskedCallContact[];
   initialStep?: number;
   initialReason?: ScanReportReason;
 }) {
@@ -104,6 +107,7 @@ export function ScanReportForm({
   const [offline, setOffline] = useState(false);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [reference, setReference] = useState("");
+  const [maskedCallTicket, setMaskedCallTicket] = useState("");
   const [retryPending, setRetryPending] = useState(false);
   const sending = useRef(false);
   const photoProcessing = useRef(false);
@@ -367,6 +371,7 @@ export function ScanReportForm({
             .slice(-6)
             .toUpperCase()}`,
         );
+      if (typeof body.maskedCallTicket === "string") setMaskedCallTicket(body.maskedCallTicket);
       setRetryPending(false);
       setPhotos([]);
       setLocation(undefined);
@@ -451,7 +456,7 @@ export function ScanReportForm({
           </p>
         </div>
       ) : success ? (
-        <div className="space-y-4 p-5 sm:p-6" role="status">
+        <div className="space-y-4 p-5 sm:p-6">
           <VaahanIcon
             name="success"
             size={32}
@@ -465,7 +470,7 @@ export function ScanReportForm({
           >
             Report received
           </h2>
-          <p className="text-base leading-relaxed text-muted-foreground">
+          <p className="text-base leading-relaxed text-muted-foreground" role="status">
             {success}
           </p>
           {reference && (
@@ -473,6 +478,10 @@ export function ScanReportForm({
               Reference{" "}
               <span className="font-mono font-semibold">{reference}</span>
             </p>
+          )}
+          {maskedCallTicket && maskedCallContacts.length > 0 && (
+            <MaskedCallPanel contacts={maskedCallContacts} publicId={publicId}
+              vehicleChoice={vehicleChoice} siteKey={siteKey} reportTicket={maskedCallTicket} />
           )}
           <p className="text-sm leading-relaxed text-muted-foreground">
             For an immediate response, use an approved contact on this page. In

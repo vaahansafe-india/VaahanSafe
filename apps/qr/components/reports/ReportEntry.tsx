@@ -4,6 +4,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { VaahanIcon } from "@vaahansafe/icons";
 import type { ScanReportReason } from "@vaahansafe/qr-core";
+import type { MaskedCallContact } from "../contacts/MaskedCallPanel";
 
 const ReportFlow = dynamic(
   () => import("./ScanReportForm").then((module) => module.ScanReportForm),
@@ -23,6 +24,7 @@ export function ReportEntry(props: {
   vehicleChoice?: string;
   siteKey: string;
   vehicleDisplay: string;
+  maskedCallContacts?: MaskedCallContact[];
 }) {
   const [reason, setReason] = useState<ScanReportReason | null>(null);
   if (reason)

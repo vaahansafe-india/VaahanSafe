@@ -32,7 +32,7 @@ export function SecondarySafetyContact({
       </div>
 
       {privateCall ? (
-        <a href="#private-call" className="qr-private-call-button">Go to private calling</a>
+        <a href="#report-issue" className="text-sm font-semibold text-primary underline underline-offset-4">Send an alert</a>
       ) : <ContactAction
         phone={contact.phone}
         isPrimary={false}
