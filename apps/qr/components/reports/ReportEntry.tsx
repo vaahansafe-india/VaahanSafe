@@ -37,9 +37,9 @@ const commonReasons = [
 ] as const;
 
 const moreReasons = [
-  { value: "LIGHTS_ON", title: "Lights left on" },
-  { value: "DAMAGE", title: "Vehicle damage" },
-  { value: "OTHER", title: "Other concern" },
+  { value: "LIGHTS_ON", title: "Lights left on", icon: "sun" },
+  { value: "DAMAGE", title: "Vehicle damage", icon: "alert" },
+  { value: "OTHER", title: "Other concern", icon: "info" },
 ] as const;
 
 export function ReportEntry(props: {
@@ -114,15 +114,18 @@ export function ReportEntry(props: {
           <p className="text-xs text-muted-foreground">
             Alerts go to the vehicle owner.
           </p>
-          {moreReasons.map(({ value, title }) => (
+          {moreReasons.map(({ value, title, icon }) => (
             <button
               key={value}
               type="button"
-              className="qr-inline-action"
+              className="qr-report-choice qr-report-choice-compact"
               onClick={() => setReason(value)}
             >
-              {title}
-              <VaahanIcon name="chevron-right" size={16} />
+              <span className="qr-choice-icon">
+                <VaahanIcon name={icon} size={18} />
+              </span>
+              <span className="text-sm font-semibold">{title}</span>
+              <VaahanIcon name="chevron-right" size={17} className="shrink-0" />
             </button>
           ))}
         </div>

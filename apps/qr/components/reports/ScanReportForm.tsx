@@ -12,11 +12,10 @@ import {
 } from "../contacts/MaskedCallPanel";
 import { useScanLocation } from "../location/ScanLocationGate";
 import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@vaahansafe/ui/components/dialog";
+  MAX_REPORT_PHOTOS,
+  ReportPhotos,
+  type ReportPhoto,
+} from "./ReportPhotos";
 
 const reasonLabels: Record<ScanReportReason, string> = {
   PARKING: "Blocked parking",
@@ -27,7 +26,7 @@ const reasonLabels: Record<ScanReportReason, string> = {
 };
 
 /** Redraw photos to remove original metadata and keep uploads within server limits. */
-async function preparePhoto(file: File): Promise<File> {
+async function preparePhoto(file: File, id: string): Promise<ReportPhoto> {
   if (
     !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
     file.size > 15 * 1024 * 1024
@@ -51,7 +50,12 @@ async function preparePhoto(file: File): Promise<File> {
     );
     if (blob.size > 1024 * 1024)
       throw new Error("Please choose a smaller photo.");
-    return new File([blob], "vehicle-report.jpg", { type: "image/jpeg" });
+    return {
+      id,
+      file: new File([blob], "vehicle-report.jpg", { type: "image/jpeg" }),
+      width: canvas.width,
+      height: canvas.height,
+    };
   } finally {
     bitmap.close();
   }
@@ -73,7 +77,6 @@ export function ScanReportForm({
   onBack: () => void;
 }) {
   const [offline, setOffline] = useState(false);
-  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [reference, setReference] = useState("");
   const [maskedCallTicket, setMaskedCallTicket] = useState("");
   const [retryPending, setRetryPending] = useState(false);
@@ -85,7 +88,7 @@ export function ScanReportForm({
   const [location, setLocation] = useState<SharedScanLocation | undefined>(
       scanLocation,
     ),
-    [photos, setPhotos] = useState<File[]>([]);
+    [photos, setPhotos] = useState<ReportPhoto[]>([]);
   const [consent, setConsent] = useState(false),
     [token, setToken] = useState(""),
     [scriptReady, setScriptReady] = useState(false);
@@ -95,7 +98,7 @@ export function ScanReportForm({
   const [error, setError] = useState(""),
     [success, setSuccess] = useState("");
   const [securityError, setSecurityError] = useState("");
-  const [previews, setPreviews] = useState<string[]>([]);
+  const [photoError, setPhotoError] = useState("");
   const formId = useId();
   const container = useRef<HTMLDivElement>(null),
     widget = useRef<string | undefined>(undefined),
@@ -161,11 +164,6 @@ export function ScanReportForm({
     }
   }, [success]);
   useEffect(() => {
-    const urls = photos.map((photo) => URL.createObjectURL(photo));
-    setPreviews(urls);
-    return () => urls.forEach((url) => URL.revokeObjectURL(url));
-  }, [photos]);
-  useEffect(() => {
     if (!siteKey || scriptReady || success) return;
     const timer = setTimeout(
       () =>
@@ -208,23 +206,41 @@ export function ScanReportForm({
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
   }
-  async function addPhotos(files: FileList | null) {
-    if (!files || photoProcessing.current) return;
+  async function pickPhotos(files: FileList | null, replaceId?: string) {
+    if (
+      !files ||
+      photoProcessing.current ||
+      sending.current ||
+      retryPending
+    )
+      return;
+    const picked = Array.from(files);
+    const [first] = picked;
+    if (!first) return;
     photoProcessing.current = true;
-    setError("");
+    setPhotoError("");
     setPreparing(true);
     try {
-      if (photos.length + files.length > 3)
+      if (replaceId) {
+        const replacement = await preparePhoto(first, replaceId);
+        setPhotos((current) =>
+          current.map((photo) =>
+            photo.id === replaceId ? replacement : photo,
+          ),
+        );
+        return;
+      }
+      if (photos.length + picked.length > MAX_REPORT_PHOTOS)
         throw new Error(
           "You can add up to three photos. Remove a photo to choose another.",
         );
       // Decode one camera image at a time to limit memory pressure on phones.
-      const prepared: File[] = [];
-      for (const file of Array.from(files))
-        prepared.push(await preparePhoto(file));
+      const prepared: ReportPhoto[] = [];
+      for (const file of picked)
+        prepared.push(await preparePhoto(file, crypto.randomUUID()));
       setPhotos((current) => [...current, ...prepared]);
     } catch (e) {
-      setError(
+      setPhotoError(
         e instanceof DOMException
           ? "This photo could not be opened. Choose another JPEG, PNG or WebP photo."
           : e instanceof Error
@@ -238,7 +254,7 @@ export function ScanReportForm({
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (sending.current) return;
+    if (sending.current || photoProcessing.current) return;
     if (!location) {
       setError("Share your current location before sending this report.");
       return;
@@ -283,7 +299,7 @@ export function ScanReportForm({
         }),
       );
       data.set("turnstileToken", token);
-      for (const photo of photos) data.append("photos", photo);
+      for (const { file } of photos) data.append("photos", file);
       const res = await fetch("/api/scan-reports", {
         method: "POST",
         body: data,
@@ -353,9 +369,9 @@ export function ScanReportForm({
     !location;
   const emergency = reason === "EMERGENCY";
 
-  function removePhoto(index: number) {
-    setPhotos((current) => current.filter((_, i) => i !== index));
-    setPreviewIndex(null);
+  function removePhoto(id: string) {
+    setPhotoError("");
+    setPhotos((current) => current.filter((photo) => photo.id !== id));
   }
 
   return (
@@ -465,7 +481,7 @@ export function ScanReportForm({
           <details className="qr-report-details">
             <summary>
               <span>
-                Note and photos{" "}
+                Add a note{" "}
                 <span className="font-normal text-muted-foreground">
                   (optional)
                 </span>
@@ -490,92 +506,23 @@ export function ScanReportForm({
                 className="qr-form-field block w-full resize-y p-3 text-base"
                 placeholder="What should the recipients know?"
               />
-              <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-                <span>Photos · {photos.length} of 3</span>
-                <span id={`${formId}-note-limit`}>
-                  {note.length} / 300 characters
-                </span>
-              </div>
-              <div className="qr-photo-actions">
-                <label className="qr-action qr-action-secondary relative cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
-                  <VaahanIcon name="camera" size={18} /> Camera
-                  <input
-                    aria-label="Take photo"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    capture="environment"
-                    disabled={photos.length === 3}
-                    onChange={(event) => {
-                      void addPhotos(event.target.files);
-                      event.target.value = "";
-                    }}
-                    className="sr-only"
-                  />
-                </label>
-                <label className="qr-action qr-action-secondary relative cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
-                  <VaahanIcon name="add" size={18} /> Add photos
-                  <input
-                    aria-label="Choose photos"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    multiple
-                    disabled={photos.length === 3}
-                    onChange={(event) => {
-                      void addPhotos(event.target.files);
-                      event.target.value = "";
-                    }}
-                    className="sr-only"
-                  />
-                </label>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                JPEG, PNG or WebP up to 15 MB each. Avoid faces and identity
-                documents.
+              <p
+                id={`${formId}-note-limit`}
+                className="text-right text-xs text-muted-foreground"
+              >
+                {note.length} / 300 characters
               </p>
             </fieldset>
           </details>
 
-          {preparing && (
-            <p role="status" className="text-sm text-muted-foreground">
-              Preparing photos…
-            </p>
-          )}
-          {photos.length > 0 && (
-            <div
-              className="grid grid-cols-3 gap-2"
-              aria-label="Attached report photos"
-            >
-              {previews.map((src, index) => (
-                <div
-                  key={src}
-                  className="relative aspect-square min-w-0 overflow-hidden rounded-lg border border-border bg-muted"
-                >
-                  <button
-                    type="button"
-                    className="block h-full w-full"
-                    onClick={() => setPreviewIndex(index)}
-                    aria-label={`Preview photo ${index + 1}`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={src}
-                      alt={`Report photo ${index + 1}`}
-                      className="h-full w-full object-cover"
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy || preparing || retryPending}
-                    aria-label={`Remove photo ${index + 1}`}
-                    onClick={() => removePhoto(index)}
-                    className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-bl-lg bg-background/95"
-                  >
-                    <VaahanIcon name="close" size={17} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          <ReportPhotos
+            photos={photos}
+            disabled={busy || preparing || retryPending}
+            preparing={preparing}
+            error={photoError}
+            onPick={pickPhotos}
+            onRemove={removePhoto}
+          />
 
           <div className="qr-alert-consent">
             <Checkbox
@@ -678,60 +625,6 @@ export function ScanReportForm({
           </button>
         </form>
       )}
-
-      <Dialog
-        open={previewIndex !== null}
-        onOpenChange={(open) => {
-          if (!open) setPreviewIndex(null);
-        }}
-      >
-        <DialogContent className="qr-safety-dialog">
-          <DialogTitle className="pr-10">Photo preview</DialogTitle>
-          <DialogDescription>
-            {previewIndex !== null
-              ? `Photo ${previewIndex + 1} of ${photos.length}`
-              : "Report attachment"}
-          </DialogDescription>
-          {previewIndex !== null && previews[previewIndex] && (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={previews[previewIndex]}
-                alt={`Report photo ${previewIndex + 1}`}
-                className="max-h-[55dvh] w-full rounded-lg object-contain"
-              />
-              <div className="flex flex-wrap justify-between gap-2">
-                <button
-                  type="button"
-                  className="qr-action qr-action-secondary"
-                  disabled={previewIndex === 0}
-                  aria-label="Previous photo"
-                  onClick={() => setPreviewIndex(previewIndex - 1)}
-                >
-                  <VaahanIcon name="chevron-left" size={18} />
-                </button>
-                <button
-                  type="button"
-                  className="qr-action qr-action-secondary"
-                  disabled={busy || retryPending}
-                  onClick={() => removePhoto(previewIndex)}
-                >
-                  Remove
-                </button>
-                <button
-                  type="button"
-                  className="qr-action qr-action-secondary"
-                  disabled={previewIndex === photos.length - 1}
-                  aria-label="Next photo"
-                  onClick={() => setPreviewIndex(previewIndex + 1)}
-                >
-                  <VaahanIcon name="chevron-right" size={18} />
-                </button>
-              </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }
