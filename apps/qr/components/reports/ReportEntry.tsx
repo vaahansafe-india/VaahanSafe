@@ -29,11 +29,11 @@ export function ReportEntry(props: {
     return <ReportFlow {...props} initialStep={2} initialReason={reason} />;
   return (
     <section
+      id="report-issue"
       aria-labelledby="report-entry-title"
       className="qr-report-entry space-y-5 rounded-xl border border-border bg-card p-5 sm:p-6"
     >
       <div className="space-y-2">
-        <p className="qr-label">Care, connected.</p>
         <h2 id="report-entry-title" className="font-serif text-3xl font-medium">
           How can you help?
         </h2>

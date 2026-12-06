@@ -1,0 +1,41 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { startEdesyCall } from "../infrastructure/cloudflare/workers/masked-calls/src/edesy";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Edesy masked callbacks", () => {
+  it("asks Edesy to end the bridge after exactly 180 seconds and keeps phone data out of the result", async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({
+      data: { call_sid: "example-call-id", party_a: "9999999998", masked_number: "9999999997" },
+    }, { status: 201 }));
+    vi.stubGlobal("fetch", fetch);
+
+    await expect(startEdesyCall("test-provider-key", "9999999998", "9999999999"))
+      .resolves.toEqual({ status: "ACCEPTED", providerId: "example-call-id" });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledWith(
+      "https://voice-api.edesy.in/v1/masking/calls",
+      expect.objectContaining({
+        method: "POST",
+        redirect: "error",
+        body: JSON.stringify({ party_a: "9999999998", party_b: "9999999999", max_duration_sec: 180 }),
+      }),
+    );
+  });
+
+  it("treats a timeout as uncertain and sends the call request only once", async () => {
+    const fetch = vi.fn().mockRejectedValue(new DOMException("Timed out", "TimeoutError"));
+    vi.stubGlobal("fetch", fetch);
+    await expect(startEdesyCall("test-provider-key", "9999999998", "9999999999"))
+      .resolves.toEqual({ status: "UNKNOWN" });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("handles wallet rejection as a failed call without returning the provider payload", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      error: { code: "insufficient_balance" },
+    }, { status: 402 })));
+    await expect(startEdesyCall("test-provider-key", "9999999998", "9999999999"))
+      .resolves.toEqual({ status: "FAILED" });
+  });
+});

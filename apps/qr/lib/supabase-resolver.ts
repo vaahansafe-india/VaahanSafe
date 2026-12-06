@@ -89,7 +89,11 @@ function checkError(error: { code?: string } | null, operation: string) {
     );
 }
 
-export function createSupabaseQrRepository(): PublicQrReadRepository {
+type QrReadRepository = PublicQrReadRepository & {
+  canRouteCall(qrId: string, vehicleId: string): boolean;
+};
+
+export function createSupabaseQrRepository(): QrReadRepository {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
     process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
@@ -103,13 +107,14 @@ export function createSupabaseQrRepository(): PublicQrReadRepository {
   // cache or fallback data: each page resolution performs a fresh database read.
   let snapshot: JoinedQr | null = null;
   let approvedProfile: Profile | null = null;
+  let selectedVehicle: Vehicle | null = null;
   return {
     async findQr(publicId, vehicleChoice) {
       const { data, error } = await client
         .from("qr_stickers")
         .select(qrColumns)
         .eq("public_id", publicId)
-        .eq("entitlements.capability", "SAFETY_VIEW_ACTIVE")
+        .in("entitlements.capability", ["SAFETY_VIEW_ACTIVE", "EMERGENCY_ROUTING"])
         .is("assignments.ended_at", null)
         .eq("assignments.vehicle.profiles.contacts.is_enabled", 1)
         .order("priority", {
@@ -122,6 +127,7 @@ export function createSupabaseQrRepository(): PublicQrReadRepository {
       checkError(error, "lookup");
       snapshot = data;
       approvedProfile = null;
+      selectedVehicle = null;
       if (!data) return null;
       const validBindings = data.assignments.filter(
         (a) =>
@@ -134,7 +140,8 @@ export function createSupabaseQrRepository(): PublicQrReadRepository {
       const eligible = sameOwner
         ? validBindings.filter((a) =>
             a.vehicle?.profiles?.status === "ACTIVE" &&
-            data.entitlements.some((e) => e.status === "ENABLED" &&
+            data.entitlements.some((e) => e.capability === "SAFETY_VIEW_ACTIVE" &&
+              e.status === "ENABLED" &&
               e.user_id === a.user_id && e.vehicle_id === a.vehicle?.id &&
               (e.expires_at === null || Date.parse(e.expires_at) > Date.now())),
           ).sort((a, b) => a.slot - b.slot)
@@ -144,6 +151,7 @@ export function createSupabaseQrRepository(): PublicQrReadRepository {
         ? eligible.find((a) => a.public_vehicle_choice === vehicleChoice)
         : !choiceRequired ? eligible[0] : undefined;
       const vehicle = binding?.vehicle;
+      selectedVehicle = vehicle || null;
       const choices = choiceRequired && !vehicleChoice ? eligible.map((a) => ({
         choice: a.public_vehicle_choice,
         label: publicQrVehicleLabel({
@@ -195,12 +203,22 @@ export function createSupabaseQrRepository(): PublicQrReadRepository {
         profile_updated_at: profile?.updated_at || null,
       };
     },
-    async findEntitlements(qrId) {
+    async findEntitlements(qrId: string) {
       if (!snapshot || snapshot.id !== qrId)
         throw new Error("QR entitlement projection is unresolved");
       return snapshot.entitlements;
     },
-    async findContacts(profileId) {
+    canRouteCall(qrId, vehicleId) {
+      if (snapshot?.id !== qrId || selectedVehicle?.id !== vehicleId) return false;
+      return snapshot.entitlements.some((entitlement) =>
+        entitlement.capability === "EMERGENCY_ROUTING" &&
+        entitlement.status === "ENABLED" &&
+        entitlement.vehicle_id === vehicleId &&
+        entitlement.user_id === selectedVehicle?.user_id &&
+        (entitlement.expires_at === null || Date.parse(entitlement.expires_at) > Date.now()),
+      );
+    },
+    async findContacts(profileId: string) {
       if (!approvedProfile || approvedProfile.id !== profileId)
         throw new Error("QR contact projection is unresolved");
       return approvedProfile.contacts;

@@ -4,6 +4,7 @@ type ChallengeOptions = {
   requestHostname: string;
   hostnames: string;
   production: boolean;
+  action?: "scan-report" | "masked-call";
 };
 
 /** Verify with Cloudflare before any report, upload or notification work. */
@@ -53,7 +54,7 @@ export async function verifyScanReportTurnstile(
     const result = challenge as Record<string, unknown>;
     return (
       result.success === true &&
-      result.action === "scan-report" &&
+      result.action === (options.action ?? "scan-report") &&
       result.hostname === options.requestHostname.toLowerCase() &&
       typeof result.hostname === "string" &&
       expectedHostnames.has(result.hostname)

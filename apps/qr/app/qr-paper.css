@@ -801,8 +801,84 @@ html.dark .qr-theme-toggle .qr-theme-icon-moon {
 .dark .qr-safety-header .vs-wordmark {
   color: var(--qr-ink) !important;
 }
+.qr-report-section,
+.qr-report-entry,
+.qr-private-call {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--qr-ink) 7%, transparent),
+    0 10px 26px color-mix(in srgb, var(--qr-ink) 5%, transparent);
+}
 .qr-report-section {
   overflow: clip;
+}
+.qr-private-call {
+  border: 1px solid var(--qr-line);
+  border-radius: 12px;
+  background: var(--qr-surface);
+}
+.qr-private-call-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.875rem;
+  padding: 1.125rem;
+  background: linear-gradient(125deg, color-mix(in srgb, var(--qr-accent) 9%, var(--qr-surface)), var(--qr-surface) 80%);
+  border-radius: inherit;
+}
+.qr-private-call-header > button {
+  grid-column: 1 / -1;
+}
+.qr-private-call-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  align-self: start;
+  border: 1px solid color-mix(in srgb, var(--qr-accent) 30%, transparent);
+  border-radius: 50%;
+  color: var(--qr-accent);
+}
+.qr-private-call-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 6px;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.qr-private-call-button:hover:not(:disabled) { opacity: 0.9; }
+.qr-private-call-button:disabled { opacity: 0.55; }
+.qr-private-call-body {
+  display: grid;
+  gap: 0.875rem;
+  border-top: 1px solid var(--qr-line);
+  padding: 1.125rem;
+}
+.qr-private-call-field {
+  min-width: 0;
+  min-height: 48px;
+  border: 1px solid var(--qr-line);
+  border-radius: 6px;
+  background: var(--qr-paper);
+  padding-inline: 0.75rem;
+  color: var(--qr-ink);
+  font-size: 1rem;
+}
+.qr-private-call-field:focus-within {
+  outline: 2px solid var(--qr-accent);
+  outline-offset: 2px;
+}
+@media (min-width: 640px) {
+  .qr-private-call-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 1.375rem;
+  }
+  .qr-private-call-header > button { grid-column: auto; }
+  .qr-private-call-body { padding: 1.375rem; }
 }
 .qr-report-choice {
   display: flex;

@@ -14,6 +14,7 @@ import { ResolverErrorState } from "../../components/states/ResolverErrorState";
 import { createSupabaseQrRepository } from "../../lib/supabase-resolver";
 import { createScanLocationTicket } from "../../lib/scan-location-ticket";
 import { ScanLocationGate } from "../../components/location/ScanLocationGate";
+import { getMaskedCallContacts, isMaskedCallingAvailable } from "../../lib/masked-call-service";
 
 export const dynamic = "force-dynamic";
 
@@ -55,8 +56,9 @@ export default async function DynamicQrResolverPage({
 
   try {
     // 1. Authoritative Domain Resolution (Rule 06, 07, 87)
+    const repository = createSupabaseQrRepository();
     const resolution = await resolvePublicQr(publicId, {
-      repository: createSupabaseQrRepository(),
+      repository,
       vehicleChoice: isQrVehicleChoice(choice) ? choice : undefined,
     });
     if (resolution.vehicleChoices?.length) {
@@ -111,13 +113,19 @@ export default async function DynamicQrResolverPage({
         }
       });
 
+    const siteKey = process.env.TURNSTILE_SITE_KEY || process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
+    const contacts = siteKey ? getMaskedCallContacts(resolution, repository) : [];
+    const maskedCallContacts = contacts.length && await isMaskedCallingAvailable().catch(() => false)
+      ? contacts.map(({ id, reference, name, relationship }) => ({ id, reference, name, relationship }))
+      : [];
+
     // 3. Render State Router inside Dedicated Shell
     return (
       <ResolverShell verified={resolution.state === "ACTIVE"}>
         {choice && <a href={`/${encodeURIComponent(publicId)}`} className="mb-4 inline-block text-sm underline">Back to QR vehicle selection</a>}
         {resolution.state === "ACTIVE" ? (
           <ScanLocationGate ticket={locationTicket}>
-            <QrStateRouter resolution={resolution} />
+            <QrStateRouter resolution={resolution} maskedCallContacts={maskedCallContacts} />
           </ScanLocationGate>
         ) : (
           <QrStateRouter resolution={resolution} />

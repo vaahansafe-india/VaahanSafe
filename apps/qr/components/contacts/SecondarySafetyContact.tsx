@@ -6,12 +6,14 @@ export interface SecondarySafetyContactProps {
   contact: PublicEmergencyContact;
   index: number;
   publicId?: string;
+  privateCall?: boolean;
 }
 
 export function SecondarySafetyContact({
   contact,
   index,
   publicId,
+  privateCall,
 }: SecondarySafetyContactProps) {
   return (
     <div className="flex w-full flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
@@ -29,14 +31,16 @@ export function SecondarySafetyContact({
         </p>
       </div>
 
-      <ContactAction
+      {privateCall ? (
+        <a href="#private-call" className="qr-private-call-button">Go to private calling</a>
+      ) : <ContactAction
         phone={contact.phone}
         isPrimary={false}
         label="Call"
         allowCall={contact.allowCall}
         allowMessage={contact.allowMessage}
         publicId={publicId}
-      />
+      />}
     </div>
   );
 }

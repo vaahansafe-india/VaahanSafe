@@ -408,7 +408,7 @@ export function ScanReportForm({
     step === 1
       ? "What happened?"
       : step === 2
-        ? "Add useful context"
+        ? "Add details to your report"
         : "Review your report";
   function removePhoto(index: number) {
     setPhotos((current) => current.filter((_, i) => i !== index));
@@ -522,7 +522,7 @@ export function ScanReportForm({
             </Dialog>
           </div>
           <div className="space-y-5 p-5 sm:p-6">
-            <div aria-label={`Step ${step} of 3`} className="space-y-2">
+            <div aria-label={`Step ${step} of 3`} className="space-y-3">
               <p className="text-sm font-medium text-muted-foreground">
                 Step {step} of 3 ·{" "}
                 {step === 1 ? "Situation" : step === 2 ? "Details" : "Review"}
@@ -533,12 +533,11 @@ export function ScanReportForm({
                 aria-valuemin={0}
                 aria-valuemax={3}
                 aria-valuenow={step}
-                className="h-1.5 overflow-hidden rounded-full bg-muted"
+                className="grid grid-cols-3 gap-1.5"
               >
-                <div
-                  className="h-full bg-primary transition-[width] duration-150 motion-reduce:transition-none"
-                  style={{ width: `${(step / 3) * 100}%` }}
-                />
+                {[1, 2, 3].map((stage) => (
+                  <span key={stage} className={`h-1.5 rounded-full ${stage <= step ? "bg-primary" : "bg-muted"}`} />
+                ))}
               </div>
             </div>
             <h2

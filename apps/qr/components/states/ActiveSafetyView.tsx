@@ -7,12 +7,14 @@ import { PrimarySafetyContact } from "../contacts/PrimarySafetyContact";
 import { SecondarySafetyContact } from "../contacts/SecondarySafetyContact";
 import type { PublicQrResolution } from "@vaahansafe/qr-core";
 import { ReportEntry } from "../reports/ReportEntry";
+import { MaskedCallPanel, type MaskedCallContact } from "../contacts/MaskedCallPanel";
 
 export interface ActiveSafetyViewProps {
   resolution: PublicQrResolution;
+  maskedCallContacts?: (MaskedCallContact & { id: string })[];
 }
 
-export function ActiveSafetyView({ resolution }: ActiveSafetyViewProps) {
+export function ActiveSafetyView({ resolution, maskedCallContacts = [] }: ActiveSafetyViewProps) {
   const { publicId, visibleCode, profile } = resolution;
 
   if (!profile) {
@@ -21,6 +23,8 @@ export function ActiveSafetyView({ resolution }: ActiveSafetyViewProps) {
 
   const primaryContact = profile.approvedEmergencyContacts[0];
   const secondaryContacts = profile.approvedEmergencyContacts.slice(1);
+  const privateContactIds = new Set(maskedCallContacts.map(({ id }) => id));
+  const siteKey = process.env.TURNSTILE_SITE_KEY || process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
   return (
     <div className="w-full min-w-0 space-y-5 animate-in fade-in duration-300 sm:space-y-6">
@@ -30,15 +34,20 @@ export function ActiveSafetyView({ resolution }: ActiveSafetyViewProps) {
         visibleCode={visibleCode}
       />
 
+      {maskedCallContacts.length > 0 && (
+        <MaskedCallPanel
+          contacts={maskedCallContacts.map(({ reference, name, relationship }) => ({ reference, name, relationship }))}
+          publicId={publicId}
+          vehicleChoice={resolution.vehicleChoice}
+          siteKey={siteKey}
+        />
+      )}
+
       <ReportEntry
         publicId={publicId}
         vehicleChoice={resolution.vehicleChoice}
         vehicleDisplay={profile.vehicleDisplay}
-        siteKey={
-          process.env.TURNSTILE_SITE_KEY ||
-          process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ||
-          ""
-        }
+        siteKey={siteKey}
       />
 
       {/* 4. Controlled Public Safety Projection (Rule 10, 11, 37) */}
@@ -76,6 +85,7 @@ export function ActiveSafetyView({ resolution }: ActiveSafetyViewProps) {
             <PrimarySafetyContact
               contact={primaryContact}
               publicId={publicId}
+              privateCall={privateContactIds.has(primaryContact.id)}
             />
 
             {secondaryContacts.map((contact, idx) => (
@@ -84,6 +94,7 @@ export function ActiveSafetyView({ resolution }: ActiveSafetyViewProps) {
                 contact={contact}
                 index={idx}
                 publicId={publicId}
+                privateCall={privateContactIds.has(contact.id)}
               />
             ))}
           </div>

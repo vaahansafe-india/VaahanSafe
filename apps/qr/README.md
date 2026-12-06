@@ -33,6 +33,14 @@ Use the existing project credentials; the command must not create a new public k
 
 This change configures local files; it does not deploy a Worker or change remote secrets.
 
+## Private calling
+
+An active QR with an enabled `EMERGENCY_ROUTING` entitlement can offer a callback to an enabled emergency contact who has opted in to calls. The QR server reads these settings from the existing Supabase resolver on both SMS request and call submission. Cloudflare Turnstile protects code requests, MSG91 verifies the scanner’s Indian mobile number, and Edesy hangs up the bridge after 180 connected seconds. Contact numbers stay on the server for masked calls.
+
+Deploy the [masked-call Worker](../../infrastructure/cloudflare/workers/masked-calls/wrangler.toml) and apply the versioned `0020_masked_call_requests.sql` D1 migration. Set the Worker secrets `EDESY_MASKING_API_KEY`, `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` and `MASKED_CALL_INTERNAL_SECRET`. Derive the last value as the lowercase hexadecimal HMAC-SHA256 of `vaahansafe:masked-call-worker:v1`, keyed with the QR app’s existing `SESSION_SECRET`. Set `QR_MASKED_CALL_WORKER_URL` on the QR app only when using a Worker other than the configured production URL.
+
+The Edesy workspace needs an assigned masking number and sufficient wallet balance. The QR app shows private calling after the Worker passes its readiness check. A Worker timeout does not replay the provider call. D1 holds a seven-day audit of callback attempts, with keyed identifiers in place of phone numbers and IP addresses.
+
 ## Paper interface and performance
 
 The landing content renders on the server. Only navigation, theme selection, ID lookup and scanning need client JavaScript. The scanner and image decoder load on demand. A narrow `@vaahansafe/qr-core/scanner` export avoids importing the QR encoder and Node crypto dependencies into the landing bundle.

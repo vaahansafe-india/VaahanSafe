@@ -1,6 +1,6 @@
 import React from "react";
 import type { PublicQrResolution } from "@vaahansafe/qr-core";
-import { ActiveSafetyView } from "../states/ActiveSafetyView";
+import { ActiveSafetyView, type ActiveSafetyViewProps } from "../states/ActiveSafetyView";
 import { ActivationAvailable } from "../states/ActivationAvailable";
 import { ReplacedQrState } from "../states/ReplacedQrState";
 import { UnavailableQrState } from "../states/UnavailableQrState";
@@ -9,9 +9,10 @@ import { UnknownQrState } from "../states/UnknownQrState";
 
 export interface QrStateRouterProps {
   resolution: PublicQrResolution;
+  maskedCallContacts?: ActiveSafetyViewProps["maskedCallContacts"];
 }
 
-export function QrStateRouter({ resolution }: QrStateRouterProps) {
+export function QrStateRouter({ resolution, maskedCallContacts }: QrStateRouterProps) {
   switch (resolution.state) {
     case "SETUP_REQUIRED":
       return (
@@ -32,7 +33,7 @@ export function QrStateRouter({ resolution }: QrStateRouterProps) {
         </div>
       );
     case "ACTIVE":
-      return <ActiveSafetyView resolution={resolution} />;
+      return <ActiveSafetyView resolution={resolution} maskedCallContacts={maskedCallContacts} />;
 
     case "ACTIVATION_AVAILABLE":
       return (

@@ -6,11 +6,13 @@ import type { PublicEmergencyContact } from "@vaahansafe/qr-core";
 export interface PrimarySafetyContactProps {
   contact: PublicEmergencyContact;
   publicId?: string;
+  privateCall?: boolean;
 }
 
 export function PrimarySafetyContact({
   contact,
   publicId,
+  privateCall,
 }: PrimarySafetyContactProps) {
   return (
     <div className="w-full space-y-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
@@ -35,14 +37,16 @@ export function PrimarySafetyContact({
         </p>
       </div>
 
-      <ContactAction
+      {privateCall ? (
+        <a href="#private-call" className="qr-private-call-button">Go to private calling</a>
+      ) : <ContactAction
         phone={contact.phone}
         isPrimary
         label="Call contact"
         allowCall={contact.allowCall}
         allowMessage={contact.allowMessage}
         publicId={publicId}
-      />
+      />}
     </div>
   );
 }
