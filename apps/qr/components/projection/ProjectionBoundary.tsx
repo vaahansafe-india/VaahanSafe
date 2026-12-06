@@ -5,14 +5,14 @@ export function ProjectionBoundary({ children }: { children: ReactNode }) {
   return (
     <section
       aria-labelledby="public-safety-heading"
-      className="space-y-5 border-b border-border py-1 pb-6"
+      className="qr-scan-card space-y-4 p-4 sm:p-5"
     >
       <div>
         <h2
           id="public-safety-heading"
           className="font-serif text-2xl font-semibold"
         >
-          Public safety information
+          Safety information
         </h2>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
           Only information approved by the vehicle owner is shown.

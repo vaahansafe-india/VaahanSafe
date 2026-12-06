@@ -15,12 +15,14 @@ export function ResolverShell({
   return (
     <div className="qr-resolver min-h-dvh flex flex-col justify-between text-foreground antialiased selection:bg-primary/20 selection:text-primary">
       <ResolverHeader verified={verified} />
-      <div className="mx-auto flex w-full min-w-0 max-w-[728px] flex-1 flex-col px-4 pb-6 sm:px-6">
+      <div
+        className={`mx-auto flex w-full min-w-0 flex-1 flex-col px-4 pb-6 sm:px-6 ${verified ? "max-w-[1080px]" : "max-w-[728px]"}`}
+      >
         <OfflineBanner />
         <main
           id="main-content"
           tabIndex={-1}
-          className="w-full flex-1 pt-6 pb-2"
+          className="w-full flex-1 pb-2 pt-4 sm:pt-6"
         >
           {children}
         </main>

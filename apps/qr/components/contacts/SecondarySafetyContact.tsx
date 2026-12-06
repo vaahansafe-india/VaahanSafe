@@ -7,27 +7,18 @@ export interface SecondarySafetyContactProps {
     PublicEmergencyContact,
     "name" | "relationship" | "allowMessage"
   >;
-  index: number;
   privateCall?: boolean;
 }
 
 export function SecondarySafetyContact({
   contact,
-  index,
   privateCall,
 }: SecondarySafetyContactProps) {
   return (
-    <div className="flex w-full flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
-      <div className="space-y-0.5 min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="block break-words text-base font-semibold text-foreground">
-            {contact.name}
-          </span>
-          <span className="font-mono text-[9px] text-muted-foreground uppercase">
-            Contact #{index + 2}
-          </span>
-        </div>
-        <p className="text-xs text-muted-foreground capitalize truncate">
+    <div className="grid min-w-0 gap-3 border-t border-border pt-3">
+      <div className="min-w-0">
+        <h3 className="break-words text-base font-semibold">{contact.name}</h3>
+        <p className="mt-0.5 break-words text-xs capitalize text-muted-foreground">
           {contact.relationship}
         </p>
       </div>

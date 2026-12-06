@@ -14,7 +14,12 @@ import { ResolverErrorState } from "../../components/states/ResolverErrorState";
 import { createSupabaseQrRepository } from "../../lib/supabase-resolver";
 import { createScanLocationTicket } from "../../lib/scan-location-ticket";
 import { ScanLocationGate } from "../../components/location/ScanLocationGate";
-import { getMaskedCallContacts, isMaskedCallingAvailable } from "../../lib/masked-call-service";
+import { EmergencyCallout } from "../../components/shell/EmergencyCallout";
+import { VaahanIcon } from "@vaahansafe/icons";
+import {
+  getMaskedCallContacts,
+  isMaskedCallingAvailable,
+} from "../../lib/masked-call-service";
 
 export const dynamic = "force-dynamic";
 
@@ -64,18 +69,30 @@ export default async function DynamicQrResolverPage({
     if (resolution.vehicleChoices?.length) {
       return (
         <ResolverShell verified>
-          <section className="space-y-4 rounded-xl border bg-card p-5">
-            <h1 className="font-serif text-2xl">Which vehicle did you scan?</h1>
-            <p className="text-sm text-muted-foreground">
-              This VaahanSafe ID is shared. Choose the vehicle to open its safety profile.
-            </p>
-            {resolution.vehicleChoices.map(({ choice, label }) => (
-              <a key={choice} href={`?vehicle=${choice}`}
-                className="flex min-h-11 items-center rounded-lg border px-4 text-sm font-medium hover:bg-muted">
-                {label}
-              </a>
-            ))}
-          </section>
+          <div className="qr-location-screen">
+            <EmergencyCallout />
+            <section className="qr-scan-card space-y-4 p-5 sm:p-7">
+              <h1 className="font-serif text-3xl font-semibold">
+                Choose the vehicle
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                This VaahanSafe ID is linked to more than one vehicle.
+              </p>
+              {resolution.vehicleChoices.map(({ choice, label }) => (
+                <a
+                  key={choice}
+                  href={`?vehicle=${choice}`}
+                  className="qr-report-choice"
+                >
+                  <span className="qr-choice-icon">
+                    <VaahanIcon name="car" size={20} />
+                  </span>
+                  <span className="font-semibold">{label}</span>
+                  <VaahanIcon name="chevron-right" size={17} />
+                </a>
+              ))}
+            </section>
+          </div>
         </ResolverShell>
       );
     }
@@ -113,19 +130,40 @@ export default async function DynamicQrResolverPage({
         }
       });
 
-    const siteKey = process.env.TURNSTILE_SITE_KEY || process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
-    const contacts = siteKey ? getMaskedCallContacts(resolution, repository) : [];
-    const maskedCallContacts = contacts.length && isMaskedCallingAvailable()
-      ? contacts.map(({ id, reference, name, relationship }) => ({ id, reference, name, relationship }))
+    const siteKey =
+      process.env.TURNSTILE_SITE_KEY ||
+      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ||
+      "";
+    const contacts = siteKey
+      ? getMaskedCallContacts(resolution, repository)
       : [];
+    const maskedCallContacts =
+      contacts.length && isMaskedCallingAvailable()
+        ? contacts.map(({ id, reference, name, relationship }) => ({
+            id,
+            reference,
+            name,
+            relationship,
+          }))
+        : [];
 
     // 3. Render State Router inside Dedicated Shell
     return (
       <ResolverShell verified={resolution.state === "ACTIVE"}>
-        {choice && <a href={`/${encodeURIComponent(publicId)}`} className="mb-4 inline-block text-sm underline">Back to QR vehicle selection</a>}
+        {choice && (
+          <a
+            href={`/${encodeURIComponent(publicId)}`}
+            className="qr-inline-action mb-2"
+          >
+            <VaahanIcon name="arrow-left" size={17} /> Change vehicle
+          </a>
+        )}
         {resolution.state === "ACTIVE" ? (
           <ScanLocationGate ticket={locationTicket}>
-            <QrStateRouter resolution={resolution} maskedCallContacts={maskedCallContacts} />
+            <QrStateRouter
+              resolution={resolution}
+              maskedCallContacts={maskedCallContacts}
+            />
           </ScanLocationGate>
         ) : (
           <QrStateRouter resolution={resolution} />

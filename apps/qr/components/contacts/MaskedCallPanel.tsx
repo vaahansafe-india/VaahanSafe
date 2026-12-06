@@ -5,11 +5,19 @@ import { VaahanIcon } from "@vaahansafe/icons";
 import { getQrTurnstile } from "../../lib/turnstile-client";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
   DialogTrigger,
 } from "@vaahansafe/ui/components/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@vaahansafe/ui/components/select";
 
 export type MaskedCallContact = {
   reference: string;
@@ -17,8 +25,8 @@ export type MaskedCallContact = {
   relationship: string;
 };
 
-const safeError =
-  "Private calling is temporarily unavailable. Your alert is already queued.";
+const sendError = "We couldn’t send a code. Try again in a minute.";
+const callError = "Private calling is unavailable right now.";
 const uncertain =
   "We couldn’t confirm the call. If your phone rings, answer it. Please wait before trying again.";
 
@@ -51,6 +59,7 @@ export function MaskedCallPanel({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  const dialogHeading = useRef<HTMLHeadingElement>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const widget = useRef<string>(undefined);
 
@@ -68,11 +77,10 @@ export function MaskedCallPanel({
       const current = api.render(container, {
         sitekey: siteKey,
         action: "masked-call",
-        size: "flexible",
+        size: container.clientWidth < 300 ? "compact" : "flexible",
         theme: "auto",
         callback: (value: string) => {
           setToken(value);
-          setError("");
         },
         "expired-callback": () => setToken(""),
         "error-callback": () => {
@@ -95,8 +103,9 @@ export function MaskedCallPanel({
   }, [open, siteKey, challenge, outcome, container]);
 
   useEffect(() => {
-    if (!open || !challenge || outcome) return;
-    document.getElementById(`${id}-code`)?.focus();
+    if (!open) return;
+    if (outcome) dialogHeading.current?.focus();
+    else if (challenge) document.getElementById(`${id}-code`)?.focus();
   }, [challenge, id, open, outcome]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -131,10 +140,10 @@ export function MaskedCallPanel({
       else if (result.code === "CALL_UNCONFIRMED") {
         setOutcome("unknown");
         setError(result.error || uncertain);
-      } else setError(result.error || safeError);
+      } else setError(result.error || (challenge ? callError : sendError));
     } catch {
       if (challenge) setOutcome("unknown");
-      setError(challenge ? uncertain : safeError);
+      setError(challenge ? uncertain : sendError);
     } finally {
       if (!challenge) {
         setToken("");
@@ -153,116 +162,144 @@ export function MaskedCallPanel({
     setToken("");
   }
 
+  const selected = contacts.find((contact) => contact.reference === contactRef);
+  const stepLabel = challenge
+    ? "2 of 2 · Verify number"
+    : "1 of 2 · Your number";
+
   return (
     <section
       id="private-call"
-      className="qr-private-call scroll-mt-24"
+      className="qr-callback-card scroll-mt-24"
       aria-labelledby={`${id}-title`}
     >
-      <div className="qr-private-call-header">
-        <span className="qr-private-call-icon">
-          <VaahanIcon name="phone" size={23} />
-        </span>
-        <div>
-          <h2
-            id={`${id}-title`}
-            className="font-serif text-2xl font-semibold leading-tight"
+      <span className="qr-choice-icon" aria-hidden="true">
+        <VaahanIcon name="phone" size={21} />
+      </span>
+      <div className="min-w-0 space-y-1">
+        <h3 id={`${id}-title`} className="text-base font-semibold">
+          Private callback
+        </h3>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          We ring you first. Both numbers stay private.
+        </p>
+      </div>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) setToken("");
+          setOpen(next);
+        }}
+      >
+        <DialogTrigger asChild>
+          <button
+            type="button"
+            className="qr-action qr-action-primary qr-callback-trigger"
           >
-            Call an emergency contact privately
-          </h2>
-          <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">
-            Both phone numbers stay hidden during the call. The call ends
-            automatically after 3 connected minutes.
-          </p>
-        </div>
-        <Dialog
-          open={open}
-          onOpenChange={(next) => {
-            if (!next) setToken("");
-            setOpen(next);
-          }}
-        >
-          <DialogTrigger asChild>
-            <button type="button" className="qr-private-call-button">
-              {busy || outcome ? "View call status" : "Call privately"}
-              <VaahanIcon name="arrow-right" size={17} />
-            </button>
-          </DialogTrigger>
-          <DialogContent className="qr-safety-dialog overflow-y-auto">
-            <DialogTitle className="pr-8">
-              {outcome === "accepted"
-                ? "Answer the call on your phone"
-                : outcome === "unknown"
-                  ? "Call status is uncertain"
-                  : "Request a private callback"}
-            </DialogTitle>
-            <DialogDescription>
-              {outcome === "accepted" ? (
-                "Your phone will ring first from a masked number. Once you answer, we’ll ring the emergency contact."
-              ) : outcome === "unknown" ? (
-                <span role="alert">{error}</span>
-              ) : (
-                "Choose an emergency contact and enter your mobile number. The call ends automatically after 3 connected minutes."
+            {busy || outcome
+              ? "Call status"
+              : challenge
+                ? "Enter code"
+                : "Call privately"}
+            <VaahanIcon name="arrow-right" size={17} />
+          </button>
+        </DialogTrigger>
+        <DialogContent className="qr-safety-dialog qr-callback-dialog">
+          <div className="qr-callback-dialog-header">
+            <span className="qr-choice-icon" aria-hidden="true">
+              <VaahanIcon
+                name={
+                  outcome === "accepted"
+                    ? "phone"
+                    : outcome === "unknown"
+                      ? "info"
+                      : "shield-check"
+                }
+                size={22}
+              />
+            </span>
+            <div className="min-w-0 space-y-1">
+              {!outcome && (
+                <p className="text-xs font-semibold text-muted-foreground">
+                  {stepLabel}
+                </p>
               )}
-            </DialogDescription>
-            {!outcome && (
-              <form className="grid gap-4" onSubmit={submit} aria-busy={busy}>
-                <label className="grid gap-1.5 text-sm font-semibold">
-                  Emergency contact
-                  <select
-                    className="qr-private-call-field"
-                    value={contactRef}
-                    disabled={busy || Boolean(challenge)}
-                    onChange={(event) => setContactRef(event.target.value)}
-                    required
-                  >
-                    <option value="" disabled>
-                      Choose a contact
-                    </option>
-                    {contacts.map((contact) => (
-                      <option key={contact.reference} value={contact.reference}>
-                        {contact.name} · {contact.relationship}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="grid gap-1.5 text-sm font-semibold">
-                  Your mobile number
-                  <span className="qr-private-call-field flex items-center gap-2">
-                    <span aria-hidden="true" className="text-muted-foreground">
-                      +91
+              <DialogTitle
+                ref={dialogHeading}
+                tabIndex={-1}
+                className="font-serif text-3xl font-semibold outline-none"
+              >
+                {outcome === "accepted"
+                  ? "Answer your phone"
+                  : outcome === "unknown"
+                    ? "Check for a call"
+                    : challenge
+                      ? "Enter your code"
+                      : "Private callback"}
+              </DialogTitle>
+            </div>
+          </div>
+          <DialogDescription className="leading-relaxed">
+            {outcome === "accepted" ? (
+              "Answer the incoming call from the masked number. We’ll ring your contact once you pick up."
+            ) : outcome === "unknown" ? (
+              <span role="alert">{error || uncertain}</span>
+            ) : challenge ? (
+              `We sent a ${verificationChannel} code to +91 ••••••${mobile.slice(-4)}.`
+            ) : (
+              "Choose who we should connect you to and verify your mobile number."
+            )}
+          </DialogDescription>
+          {outcome ? (
+            <>
+              {outcome === "accepted" && selected && (
+                <ol className="qr-call-sequence" aria-label="What happens next">
+                  <li>
+                    <VaahanIcon name="phone" size={19} />{" "}
+                    <span>Your phone rings</span>
+                  </li>
+                  <li>
+                    <VaahanIcon name="users" size={19} />{" "}
+                    <span>
+                      We connect you to <strong>{selected.name}</strong>
                     </span>
-                    <input
-                      aria-label="Your 10-digit Indian mobile number"
-                      className="min-w-0 flex-1 bg-transparent font-normal outline-none"
-                      inputMode="tel"
-                      type="tel"
-                      autoComplete="tel-national"
-                      pattern="[6-9][0-9]{9}"
-                      value={mobile}
-                      onChange={(event) => {
-                        const digits = event.target.value.replace(/\D/g, "");
-                        setMobile(
-                          /^91\d{10}$/.test(digits)
-                            ? digits.slice(2)
-                            : digits.slice(0, 10),
-                        );
-                      }}
-                      placeholder="10-digit mobile number"
-                      disabled={busy || Boolean(challenge)}
-                      required
-                    />
-                  </span>
-                </label>
-                {challenge ? (
-                  <label className="grid max-w-72 gap-1.5 text-sm font-semibold">
-                    {verificationChannel} verification code
+                  </li>
+                </ol>
+              )}
+              <DialogClose asChild>
+                <button
+                  type="button"
+                  className="qr-action qr-action-secondary w-full"
+                >
+                  Done
+                </button>
+              </DialogClose>
+            </>
+          ) : (
+            <form
+              className="grid min-w-0 gap-4"
+              onSubmit={submit}
+              aria-busy={busy}
+            >
+              {challenge ? (
+                <>
+                  {selected && (
+                    <p className="qr-call-to">
+                      <VaahanIcon name="phone" size={18} className="shrink-0" />
+                      <span>
+                        Calling <strong>{selected.name}</strong>
+                      </span>
+                    </p>
+                  )}
+                  <label className="qr-callback-label">
+                    Verification code
                     <input
                       id={`${id}-code`}
-                      className="qr-private-call-field font-normal"
+                      className="qr-form-field qr-otp-input"
                       inputMode="numeric"
                       autoComplete="one-time-code"
                       pattern="[0-9]{6}"
+                      placeholder="6-digit code"
                       maxLength={6}
                       disabled={busy}
                       required
@@ -274,63 +311,142 @@ export function MaskedCallPanel({
                       }
                     />
                   </label>
-                ) : (
-                  <>
-                    <p className="text-sm leading-relaxed text-muted-foreground">
-                      We’ll send a one-time code to verify this number. Edesy
-                      uses it to ring you first.
+                </>
+              ) : (
+                <>
+                  <div className="qr-callback-label">
+                    <label htmlFor={`${id}-contact`}>Emergency contact</label>
+                    <Select
+                      value={contactRef}
+                      onValueChange={setContactRef}
+                      disabled={busy}
+                      required
+                    >
+                      <SelectTrigger
+                        id={`${id}-contact`}
+                        className="qr-form-field qr-contact-select"
+                      >
+                        <SelectValue placeholder="Choose a contact" />
+                      </SelectTrigger>
+                      <SelectContent
+                        className="qr-contact-options"
+                        position="popper"
+                        align="start"
+                        sideOffset={5}
+                      >
+                        {contacts.map(({ reference, name, relationship }) => (
+                          <SelectItem
+                            key={reference}
+                            value={reference}
+                            textValue={name}
+                            className="qr-contact-option"
+                          >
+                            <span className="qr-contact-option-label">
+                              <span className="font-semibold">{name}</span>
+                              <span className="capitalize text-muted-foreground">
+                                {relationship}
+                              </span>
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <label className="qr-callback-label">
+                    Your mobile number
+                    <span className="qr-form-field qr-phone-field">
+                      <span
+                        aria-hidden="true"
+                        className="text-muted-foreground"
+                      >
+                        +91
+                      </span>
+                      <input
+                        aria-label="Your 10-digit Indian mobile number"
+                        inputMode="tel"
+                        type="tel"
+                        autoComplete="tel-national"
+                        pattern="[6-9][0-9]{9}"
+                        placeholder="10-digit number"
+                        value={mobile}
+                        onChange={(event) => {
+                          const digits = event.target.value.replace(/\D/g, "");
+                          setMobile(
+                            /^91\d{10}$/.test(digits)
+                              ? digits.slice(2)
+                              : digits.slice(0, 10),
+                          );
+                        }}
+                        disabled={busy}
+                        required
+                      />
+                    </span>
+                  </label>
+                  <div className="min-w-0 space-y-2">
+                    <p
+                      className="flex items-center gap-2 text-xs text-muted-foreground"
+                      role="status"
+                    >
+                      <VaahanIcon
+                        name={token ? "shield-check" : "shield"}
+                        size={16}
+                      />
+                      {token
+                        ? "Security check complete"
+                        : "Complete the security check"}
                     </p>
                     <div ref={setContainer} />
-                    {!token && !error && (
-                      <p
-                        role="status"
-                        className="text-sm text-muted-foreground"
-                      >
-                        Complete the security check to send your code.
-                      </p>
-                    )}
-                  </>
-                )}
-                {error && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {error}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="submit"
-                    className="qr-private-call-button"
-                    disabled={
-                      busy ||
-                      (challenge
-                        ? code.length !== 6
-                        : !token || mobile.length !== 10 || !contactRef)
-                    }
-                  >
-                    {busy
-                      ? challenge
-                        ? "Requesting call…"
-                        : "Sending code…"
-                      : challenge
-                        ? "Verify and request call"
-                        : "Send verification code"}
-                  </button>
-                  {challenge && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className="min-h-11 text-sm font-semibold text-primary underline underline-offset-4"
-                      onClick={changeDetails}
-                    >
-                      Change number or request a new code
-                    </button>
-                  )}
-                </div>
-              </form>
-            )}
-          </DialogContent>
-        </Dialog>
-      </div>
+                  </div>
+                </>
+              )}
+              {error && (
+                <p role="alert" className="qr-form-error">
+                  {error}
+                </p>
+              )}
+              <button
+                type="submit"
+                className="qr-action qr-action-primary"
+                disabled={
+                  busy ||
+                  (challenge
+                    ? code.length !== 6
+                    : !token || !/^[6-9]\d{9}$/.test(mobile) || !selected)
+                }
+              >
+                <VaahanIcon
+                  name={busy ? "loading" : challenge ? "phone" : "arrow-right"}
+                  size={18}
+                  className={
+                    busy ? "animate-spin motion-reduce:animate-none" : undefined
+                  }
+                />
+                {busy
+                  ? challenge
+                    ? "Requesting…"
+                    : "Sending…"
+                  : challenge
+                    ? "Verify & call"
+                    : "Send code"}
+              </button>
+              {challenge && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="qr-inline-action justify-self-center"
+                  onClick={changeDetails}
+                >
+                  Start over
+                </button>
+              )}
+            </form>
+          )}
+          <div className="qr-call-limit">
+            <VaahanIcon name="clock" size={16} />
+            Calls end after 3 connected minutes
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
