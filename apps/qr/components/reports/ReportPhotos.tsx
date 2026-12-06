@@ -169,10 +169,7 @@ export function ReportPhotos({
   }
 
   return (
-    <section
-      className="qr-photo-attachments"
-      aria-labelledby={headingId}
-    >
+    <section className="qr-photo-attachments" aria-labelledby={headingId}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3
           id={headingId}
@@ -283,6 +280,7 @@ export function ReportPhotos({
             </DialogTitle>
             <DialogDescription aria-live="polite">
               {index + 1} of {photos.length}
+              {zoom > 1 ? ` · ${Math.round(zoom * 100)}%` : ""}
             </DialogDescription>
           </header>
           {selected && (
@@ -293,110 +291,103 @@ export function ReportPhotos({
                 zoom={zoom}
                 turns={turns}
               />
-              <div className="qr-photo-toolbar">
-                <div
-                  className="qr-photo-control-group"
-                  role="group"
-                  aria-label="Photo navigation"
+              <div
+                className="qr-photo-toolbar"
+                role="group"
+                aria-label="Photo controls"
+              >
+                <button
+                  type="button"
+                  className="qr-action qr-action-secondary"
+                  aria-label="Previous photo"
+                  title="Previous photo"
+                  disabled={index === 0}
+                  onClick={() => navigate(-1)}
                 >
-                  <button
-                    type="button"
-                    className="qr-action qr-action-secondary"
-                    aria-label="Previous photo"
-                    disabled={index === 0}
-                    onClick={() => navigate(-1)}
-                  >
-                    <VaahanIcon name="chevron-left" size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    className="qr-action qr-action-secondary"
-                    aria-label="Next photo"
-                    disabled={index === photos.length - 1}
-                    onClick={() => navigate(1)}
-                  >
-                    <VaahanIcon name="chevron-right" size={18} />
-                  </button>
-                </div>
-                <div
-                  className="qr-photo-control-group"
-                  role="group"
-                  aria-label="Preview controls"
+                  <VaahanIcon name="chevron-left" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="qr-action qr-action-secondary"
+                  aria-label="Next photo"
+                  title="Next photo"
+                  disabled={index === photos.length - 1}
+                  onClick={() => navigate(1)}
                 >
-                  <button
-                    type="button"
-                    className="qr-action qr-action-secondary"
-                    aria-label="Zoom out"
-                    title="Zoom out"
-                    disabled={zoom === 1}
-                    onClick={() => changeZoom(-0.5)}
-                  >
-                    <VaahanIcon name="zoom-out" size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    className="qr-action qr-action-secondary"
-                    aria-label="Fit photo"
-                    title="Fit photo"
-                    disabled={zoom === 1}
-                    onClick={() => setZoom(1)}
-                  >
-                    {zoom === 1 ? "Fit" : `${Math.round(zoom * 100)}%`}
-                  </button>
-                  <button
-                    type="button"
-                    className="qr-action qr-action-secondary"
-                    aria-label="Zoom in"
-                    title="Zoom in"
-                    disabled={zoom === maxZoom}
-                    onClick={() => changeZoom(0.5)}
-                  >
-                    <VaahanIcon name="zoom-in" size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    className="qr-action qr-action-secondary"
-                    aria-label="Rotate preview"
-                    title="Rotate preview"
-                    onClick={() => setTurns((value) => (value + 1) % 4)}
-                  >
-                    Rotate
-                  </button>
-                </div>
-                <div
-                  className="qr-photo-control-group"
-                  role="group"
-                  aria-label="Attachment actions"
+                  <VaahanIcon name="chevron-right" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="qr-action qr-action-secondary"
+                  aria-label="Zoom out"
+                  title="Zoom out"
+                  disabled={zoom === 1}
+                  onClick={() => changeZoom(-0.5)}
                 >
-                  <label className="qr-action qr-action-secondary qr-photo-picker">
-                    Replace
-                    <input
-                      aria-label="Replace photo"
-                      type="file"
-                      accept={acceptPhotos}
-                      disabled={disabled}
-                      className="sr-only"
-                      onChange={(event) => {
-                        onPick(event.target.files, selected.id);
-                        event.target.value = "";
-                        setTurns(0);
-                        setZoom(1);
-                      }}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="qr-action qr-action-secondary"
+                  <VaahanIcon name="zoom-out" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="qr-action qr-action-secondary"
+                  aria-label="Fit photo"
+                  title="Fit photo"
+                  disabled={zoom === 1}
+                  onClick={() => setZoom(1)}
+                >
+                  <VaahanIcon name="fit-to-screen" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="qr-action qr-action-secondary"
+                  aria-label="Zoom in"
+                  title="Zoom in"
+                  disabled={zoom === maxZoom}
+                  onClick={() => changeZoom(0.5)}
+                >
+                  <VaahanIcon name="zoom-in" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="qr-action qr-action-secondary"
+                  aria-label="Rotate preview"
+                  title="Rotate preview"
+                  onClick={() => setTurns((value) => (value + 1) % 4)}
+                >
+                  <VaahanIcon name="refresh" size={16} />
+                </button>
+                <label
+                  className="qr-action qr-action-secondary qr-photo-picker"
+                  title="Replace photo"
+                >
+                  <VaahanIcon name="edit" size={16} />
+                  <input
+                    aria-label="Replace photo"
+                    type="file"
+                    accept={acceptPhotos}
                     disabled={disabled}
-                    onClick={() => {
-                      const next = photos[index + 1] || photos[index - 1];
-                      showPhoto(next?.id);
-                      onRemove(selected.id);
+                    className="sr-only"
+                    onChange={(event) => {
+                      onPick(event.target.files, selected.id);
+                      event.target.value = "";
+                      setTurns(0);
+                      setZoom(1);
                     }}
-                  >
-                    Remove
-                  </button>
-                </div>
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="qr-action qr-action-secondary qr-photo-remove"
+                  aria-label="Remove photo"
+                  title="Remove photo"
+                  disabled={disabled}
+                  onClick={() => {
+                    const next = photos[index + 1] || photos[index - 1];
+                    showPhoto(next?.id);
+                    onRemove(selected.id);
+                  }}
+                >
+                  <VaahanIcon name="trash" size={16} />
+                </button>
               </div>
               {preparing && (
                 <p role="status" className="text-xs text-muted-foreground">
