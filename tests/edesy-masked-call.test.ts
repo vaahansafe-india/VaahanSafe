@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startEdesyCall } from "../infrastructure/cloudflare/workers/masked-calls/src/edesy";
+import { startEdesyCall } from "../apps/qr/lib/edesy";
 
 afterEach(() => vi.unstubAllGlobals());
 

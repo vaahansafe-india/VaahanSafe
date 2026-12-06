@@ -37,9 +37,9 @@ This change configures local files; it does not deploy a Worker or change remote
 
 An active QR with an enabled `EMERGENCY_ROUTING` entitlement can offer a callback to an enabled emergency contact who has opted in to calls. The QR server reads these settings from the existing Supabase resolver on both SMS request and call submission. Cloudflare Turnstile protects code requests, MSG91 verifies the scanner’s Indian mobile number, and Edesy hangs up the bridge after 180 connected seconds. Contact numbers stay on the server for masked calls.
 
-Deploy the [masked-call Worker](../../infrastructure/cloudflare/workers/masked-calls/wrangler.toml) and apply the versioned `0020_masked_call_requests.sql` D1 migration. Set the Worker secrets `EDESY_MASKING_API_KEY`, `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` and `MASKED_CALL_INTERNAL_SECRET`. Derive the last value as the lowercase hexadecimal HMAC-SHA256 of `vaahansafe:masked-call-worker:v1`, keyed with the QR app’s existing `SESSION_SECRET`. Set `QR_MASKED_CALL_WORKER_URL` on the QR app only when using a Worker other than the configured production URL.
+Apply the [Supabase masked-call migration](../../supabase/migrations/20261206140247_qr_masked_calls.sql) before enabling calls. In the Vercel QR project’s Production environment, set the server-only `EDESY_MASKING_API_KEY`, `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`. The QR server uses its existing Supabase service role, `SESSION_SECRET`, and Turnstile settings.
 
-The Edesy workspace needs an assigned masking number and sufficient wallet balance. The QR app shows private calling after the Worker passes its readiness check. A Worker timeout does not replay the provider call. D1 holds a seven-day audit of callback attempts, with keyed identifiers in place of phone numbers and IP addresses.
+The Edesy workspace needs an assigned masking number and sufficient wallet balance. Set `EDESY_MASKING_ENABLED=true` after provisioning the number and restart the QR deployment. Supabase stores a seven-day audit with keyed identifiers in place of phone numbers and IP addresses. The database admits each call once, so an uncertain provider response cannot replay it.
 
 ## Paper interface and performance
 

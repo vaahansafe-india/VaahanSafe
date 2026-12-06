@@ -53,6 +53,7 @@ const nextConfig: NextConfig = {
     "@vaahansafe/observability",
     "@vaahansafe/qr-core",
     "@vaahansafe/database",
+    "@vaahansafe/notifications",
   ],
   webpack: (config, { isServer }) => {
     if (!isServer) {

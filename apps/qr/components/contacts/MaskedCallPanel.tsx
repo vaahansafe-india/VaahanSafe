@@ -72,7 +72,7 @@ export function MaskedCallPanel({ contacts, publicId, vehicleChoice, siteKey }: 
           action: challenge ? "call" : "send", publicId, vehicleChoice, contactRef, mobile,
           ...(challenge ? { code, challenge } : { turnstileToken: token }),
         }),
-        signal: AbortSignal.timeout(33_000),
+        signal: AbortSignal.timeout(43_000),
       });
       const result = await response.json();
       if (response.ok && typeof result.challenge === "string") setChallenge(result.challenge);

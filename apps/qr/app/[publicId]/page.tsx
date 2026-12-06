@@ -115,7 +115,7 @@ export default async function DynamicQrResolverPage({
 
     const siteKey = process.env.TURNSTILE_SITE_KEY || process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
     const contacts = siteKey ? getMaskedCallContacts(resolution, repository) : [];
-    const maskedCallContacts = contacts.length && await isMaskedCallingAvailable().catch(() => false)
+    const maskedCallContacts = contacts.length && isMaskedCallingAvailable()
       ? contacts.map(({ id, reference, name, relationship }) => ({ id, reference, name, relationship }))
       : [];
 

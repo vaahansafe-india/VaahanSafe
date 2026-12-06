@@ -1,12 +1,12 @@
 import { isIP } from "node:net";
 import { isQrVehicleChoice, isValidPublicIdFormat, resolvePublicQr } from "@vaahansafe/qr-core";
-import { callWorker, getMaskedCallContacts, indianMobile } from "../../../lib/masked-call-service";
+import { getMaskedCallContacts, handleMaskedCall, indianMobile, isMaskedCallingAvailable, type MaskedCallAction } from "../../../lib/masked-call-service";
 import { createSupabaseQrRepository } from "../../../lib/supabase-resolver";
 import { verifyScanReportTurnstile } from "../../../lib/verify-scan-report-turnstile";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 35;
+export const maxDuration = 45;
 
 const errors: Record<string, string> = {
   INVALID: "Check your mobile number and try again.",
@@ -67,6 +67,8 @@ export async function POST(request: Request) {
     return fail(400, "INVALID");
 
   try {
+    if (!isMaskedCallingAvailable()) return fail(503, "UNAVAILABLE");
+    let action: MaskedCallAction;
     if (input.action === "send") {
       const secret = process.env.TURNSTILE_SECRET_KEY;
       if (!secret) return fail(503, "UNAVAILABLE");
@@ -78,10 +80,16 @@ export async function POST(request: Request) {
         production: process.env.VERCEL_ENV === "production" || process.env.APP_ENV === "production",
         action: "masked-call",
       }))) return fail(403, "SECURITY_CHECK");
-    } else if (typeof input.challenge !== "string" ||
-               !/^[a-f0-9-]{36}$/.test(input.challenge) ||
-               typeof input.code !== "string" || !/^\d{6}$/.test(input.code)) {
-      return fail(400, "INVALID_CODE");
+      const address = process.env.VERCEL === "1"
+        ? request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
+        : request.headers.get("cf-connecting-ip");
+      action = { action: "send", ip: address && isIP(address) ? address : "unavailable" };
+    } else {
+      if (typeof input.challenge !== "string" ||
+          !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(input.challenge) ||
+          typeof input.code !== "string" || !/^\d{6}$/.test(input.code))
+        return fail(400, "INVALID_CODE");
+      action = { action: "call", challenge: input.challenge, code: input.code };
     }
 
     const repository = createSupabaseQrRepository();
@@ -95,30 +103,17 @@ export async function POST(request: Request) {
     if (!contact || !recipient)
       return fail(404, "UNAVAILABLE");
 
-    const address = process.env.VERCEL === "1"
-      ? request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
-      : request.headers.get("cf-connecting-ip");
-    const result = await callWorker("/call", {
-      action: input.action,
+    const result = await handleMaskedCall({
+      ...action,
       caller: input.mobile,
       recipient,
-      ip: address && isIP(address) ? address : "unavailable",
       contactRef: contact.reference,
-      challenge: input.challenge,
-      code: input.code,
     });
-    const data = await result?.json().catch(() => null);
-    if (input.action === "send" && result?.status === 200 && typeof data?.challenge === "string")
-      return reply(200, { challenge: data.challenge });
-    if (input.action === "call" && result?.status === 202 && data?.accepted === true)
-      return reply(202, { accepted: true });
-    if (result?.status === 429) return fail(429, "LIMITED");
-    if (result?.status === 400 && data?.code === "INVALID_CODE")
-      return fail(400, "INVALID_CODE");
-    if (result?.status === 400 && data?.code === "INVALID") return fail(400, "INVALID");
-    if (input.action === "call" && (!result || data?.code === "CALL_UNCONFIRMED"))
-      return fail(503, "CALL_UNCONFIRMED");
-    return fail(503, "UNAVAILABLE");
+    if (result.kind === "CODE_SENT") return reply(200, { challenge: result.challenge });
+    if (result.kind === "ACCEPTED") return reply(202, { accepted: true });
+    if (result.kind === "LIMITED") return fail(429, result.kind);
+    if (result.kind === "INVALID_CODE") return fail(400, result.kind);
+    return fail(503, result.kind);
   } catch {
     console.warn("[QR masked call] Request unavailable");
     return fail(503, "UNAVAILABLE");
